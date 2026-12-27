@@ -1,5 +1,7 @@
 # 加藤惠 · Live2D 互动展示页
 
+> 在线地址：<https://kato.gouhuo.vip/>
+>
 > 一个轻量的角色展示站：校服与便装两个造型同台，支持眼神跟随、自动眨眼、说话口型，以及带情绪表现的 AI 聊天。前端是纯静态构建产物，后端只有一个零依赖的 Node 服务。
 
 ## 功能
@@ -68,8 +70,8 @@ LLM_MODEL=deepseek-chat
 │       ├── kato-megumi.json         校服造型角色包
 │       └── kato-megumi-casual.json  便装造型角色包
 ├── public/characters/
-│   ├── kato-megumi/           校服 rig.json、avatar.png、parts/*.png
-│   └── kato-megumi-casual/    便装 rig.json、avatar.png、parts/*.png
+│   ├── kato-megumi/           校服 rig.json、avatar.webp、parts/*.webp
+│   └── kato-megumi-casual/    便装 rig.json、avatar.webp、parts/*.webp
 ├── server/
 │   ├── showcaseChat.mjs       聊天接口核心：人设、模型调用、限流、离线兜底
 │   ├── showcaseChatPlugin.ts  Vite 中间件封装
@@ -85,8 +87,8 @@ LLM_MODEL=deepseek-chat
 每个角色是一个 `src/packs/*.json`，资源放在 `public/characters/<id>/`：
 
 - `rig.json`：`banana-live2d-player` 的绑定描述（画布尺寸、图层、部件、参数）。
-- `parts/*.png`：各部件贴图，路径写在 `rig.json` 里（例如 `./characters/kato-megumi/parts/body_generic.png`）。
-- `avatar.png`：聊天面板与切换按钮使用的小头像。
+- `parts/*.webp`：各部件贴图，路径写在 `rig.json` 里（例如 `./characters/kato-megumi/parts/body_generic.webp`）。
+- `avatar.webp`：聊天面板与切换按钮使用的小头像。
 - `assetBase` 指向 `./characters/<id>`；只有同时声明 `agentChat` 与 `motion.staticHead: true` 的角色包才会出现在舞台上。
 - `order` 决定排序，`i18n.zh-CN.name` 用 `加藤惠·校服` 这种「名字·造型」格式会被自动拆成名称与造型标签。
 

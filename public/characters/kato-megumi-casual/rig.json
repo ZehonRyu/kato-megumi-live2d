@@ -39,7 +39,7 @@
       ],
       "meshCols": 14,
       "meshRows": 18,
-      "src": "./characters/kato-megumi-casual/parts/body_generic.png",
+      "src": "./characters/kato-megumi-casual/parts/body_generic.webp",
       "bounds": {
         "x": 0,
         "y": 0,
@@ -61,7 +61,7 @@
       ],
       "meshCols": 8,
       "meshRows": 4,
-      "src": "./characters/kato-megumi-casual/parts/eye_R_generic.png",
+      "src": "./characters/kato-megumi-casual/parts/eye_R_generic.webp",
       "bounds": {
         "x": 532,
         "y": 288,
@@ -83,7 +83,7 @@
       ],
       "meshCols": 8,
       "meshRows": 4,
-      "src": "./characters/kato-megumi-casual/parts/eye_R_iris.png",
+      "src": "./characters/kato-megumi-casual/parts/eye_R_iris.webp",
       "bounds": {
         "x": 532,
         "y": 288,
@@ -106,7 +106,7 @@
       ],
       "meshCols": 8,
       "meshRows": 4,
-      "src": "./characters/kato-megumi-casual/parts/eye_R_closed.png",
+      "src": "./characters/kato-megumi-casual/parts/eye_R_closed.webp",
       "bounds": {
         "x": 532,
         "y": 288,
@@ -128,7 +128,7 @@
       ],
       "meshCols": 8,
       "meshRows": 4,
-      "src": "./characters/kato-megumi-casual/parts/eye_L_generic.png",
+      "src": "./characters/kato-megumi-casual/parts/eye_L_generic.webp",
       "bounds": {
         "x": 643,
         "y": 296,
@@ -150,7 +150,7 @@
       ],
       "meshCols": 8,
       "meshRows": 4,
-      "src": "./characters/kato-megumi-casual/parts/eye_L_iris.png",
+      "src": "./characters/kato-megumi-casual/parts/eye_L_iris.webp",
       "bounds": {
         "x": 643,
         "y": 296,
@@ -173,7 +173,7 @@
       ],
       "meshCols": 8,
       "meshRows": 4,
-      "src": "./characters/kato-megumi-casual/parts/eye_L_closed.png",
+      "src": "./characters/kato-megumi-casual/parts/eye_L_closed.webp",
       "bounds": {
         "x": 648,
         "y": 296,
@@ -195,7 +195,7 @@
       ],
       "meshCols": 8,
       "meshRows": 4,
-      "src": "./characters/kato-megumi-casual/parts/mouth_closed.png",
+      "src": "./characters/kato-megumi-casual/parts/mouth_closed.webp",
       "bounds": {
         "x": 595,
         "y": 413,
@@ -217,7 +217,7 @@
       ],
       "meshCols": 8,
       "meshRows": 6,
-      "src": "./characters/kato-megumi-casual/parts/mouth_cavity.png",
+      "src": "./characters/kato-megumi-casual/parts/mouth_cavity.webp",
       "bounds": {
         "x": 616,
         "y": 410,

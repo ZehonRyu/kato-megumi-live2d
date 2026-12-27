@@ -7,7 +7,7 @@
   "rig": "rig.json",
   "avatar": {
     "candidates": [
-      "avatar.png"
+      "avatar.webp"
     ],
     "badgeStyle": "portrait"
   },
