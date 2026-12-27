@@ -1,14 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw, VolumeX } from 'lucide-react';
+import {
+  History,
+  Maximize2,
+  Minimize2,
+  RotateCcw,
+  VolumeX,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { Ambient } from './Ambient';
 import { getShowcaseCharacters, type ShowcaseCharacterInfo } from './catalog';
 import { ChatPanel, type ChatMessage } from './ChatPanel';
 import { requestReply, type ChatTurn } from './chat';
 import { greetingFor, offlineReply, type OfflineReply } from './persona';
+import type { Framing } from './ShowcaseCharacter';
 import { Stage, type StageBubble, type StageHandle } from './Stage';
 
 const VOICE_STORAGE_KEY = 'megumi-showcase-voice';
-const BUBBLE_LIFETIME_MS = 7000;
+const BUBBLE_LIFETIME_MS = 9000;
 
 function readVoicePreference(): boolean {
   try {
@@ -72,6 +81,10 @@ export function ShowcaseApp() {
   const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
   const [bubbles, setBubbles] = useState<Record<string, StageBubble | undefined>>({});
   const [voiceOn, setVoiceOn] = useState<boolean>(readVoicePreference);
+  const [framing, setFraming] = useState<Framing>('portrait');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const stageRef = useRef<StageHandle | null>(null);
   const activeIdRef = useRef(activeId);
@@ -84,17 +97,36 @@ export function ShowcaseApp() {
   const abortRef = useRef<Record<string, AbortController | undefined>>({});
   const epochsRef = useRef<Record<string, number | undefined>>({});
   const bubbleTimersRef = useRef<Record<string, number | undefined>>({});
+  const speechTimerRef = useRef<number | undefined>(undefined);
 
   const stopSpeaking = useCallback(() => {
+    if (speechTimerRef.current) {
+      window.clearTimeout(speechTimerRef.current);
+      speechTimerRef.current = undefined;
+    }
     try {
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     } catch {
       // Ignore browsers that restrict speechSynthesis on cancel.
     }
+    setSpeaking(false);
   }, []);
 
   const speakText = useCallback((text: string) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof window === 'undefined') return;
+    const finish = () => {
+      if (speechTimerRef.current) {
+        window.clearTimeout(speechTimerRef.current);
+        speechTimerRef.current = undefined;
+      }
+      setSpeaking(false);
+    };
+    const duration = estimateSpeechMs(text);
+    if (!('speechSynthesis' in window) || !voiceOnRef.current) {
+      setSpeaking(true);
+      speechTimerRef.current = window.setTimeout(finish, duration);
+      return;
+    }
     try {
       const synth = window.speechSynthesis;
       synth.cancel();
@@ -107,9 +139,15 @@ export function ShowcaseApp() {
       utterance.volume = 1;
       const voice = pickVoice(synth);
       if (voice) utterance.voice = voice;
+      utterance.onend = finish;
+      utterance.onerror = finish;
+      setSpeaking(true);
       synth.speak(utterance);
+      // Fallback in case a browser never fires onend.
+      speechTimerRef.current = window.setTimeout(finish, duration + 1200);
     } catch {
-      // Voice is optional; the mouth animation still runs from the timer.
+      setSpeaking(true);
+      speechTimerRef.current = window.setTimeout(finish, duration);
     }
   }, []);
 
@@ -135,6 +173,24 @@ export function ShowcaseApp() {
       }
     };
   }, [stopSpeaking]);
+
+  useEffect(() => {
+    const sync = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    try {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen();
+      } else {
+        void document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // Fullscreen may be unavailable in embedded views; ignore.
+    }
+  }, []);
 
   const setPendingFor = useCallback((id: string, value: boolean) => {
     const next = new Set(pendingRef.current);
@@ -233,7 +289,7 @@ export function ShowcaseApp() {
         const duration = estimateSpeechMs(finalReply.text);
         stageRef.current?.talk(target, finalReply.mood, duration);
         showBubble(target, finalReply.text);
-        if (voiceOnRef.current && activeIdRef.current === target) {
+        if (activeIdRef.current === target) {
           speakText(finalReply.text);
         }
       } finally {
@@ -259,6 +315,7 @@ export function ShowcaseApp() {
     stageRef.current?.silenceAll();
     hideBubble(id);
     setThreads((prev) => ({ ...prev, [id]: [makeGreeting(info)] }));
+    setHistoryOpen(false);
   }, [characters, hideBubble, makeGreeting, setPendingFor, stopSpeaking]);
 
   const toggleVoice = useCallback(() => {
@@ -274,6 +331,12 @@ export function ShowcaseApp() {
     });
   }, [stopSpeaking]);
 
+  const toggleHistory = useCallback(() => setHistoryOpen((v) => !v), []);
+  const toggleFraming = useCallback(
+    () => setFraming((v) => (v === 'portrait' ? 'close' : 'portrait')),
+    []
+  );
+
   if (!characters.length) {
     return (
       <div className="showcase-empty">
@@ -285,9 +348,11 @@ export function ShowcaseApp() {
   const active = characters.find((item) => item.id === activeId) ?? characters[0];
   const messages = threads[active.id] ?? [];
   const pending = pendingIds.has(active.id);
+  const lastCharacterMessage = [...messages].reverse().find((m) => m.role === 'character');
+  const mood = pending ? 'focused' : lastCharacterMessage?.mood ?? 'default';
 
   return (
-    <div className="showcase-shell">
+    <div className="showcase-shell" data-mood={mood} data-speaking={speaking ? 'true' : 'false'}>
       <div className="showcase-bg" aria-hidden="true">
         <span className="bg-aurora bg-aurora-a" />
         <span className="bg-aurora bg-aurora-b" />
@@ -328,6 +393,28 @@ export function ShowcaseApp() {
           </button>
           <button
             type="button"
+            className={`pill-button${framing === 'close' ? ' is-toggled' : ''}`}
+            aria-pressed={framing === 'close'}
+            aria-label={framing === 'close' ? '切换为标准取景' : '切换为特写取景'}
+            title={framing === 'close' ? '标准取景' : '拉近特写'}
+            onClick={toggleFraming}
+          >
+            {framing === 'close' ? <ZoomOut size={15} /> : <ZoomIn size={15} />}
+            <span className="btn-label">{framing === 'close' ? '标准' : '特写'}</span>
+          </button>
+          <button
+            type="button"
+            className={`pill-button${historyOpen ? ' is-toggled' : ''}`}
+            aria-pressed={historyOpen}
+            aria-label="对话记录"
+            title="完整对话记录"
+            onClick={toggleHistory}
+          >
+            <History size={14} />
+            <span className="btn-label">记录</span>
+          </button>
+          <button
+            type="button"
             className="pill-button"
             aria-label="重新开始当前对话"
             title="清空当前角色的对话"
@@ -335,6 +422,15 @@ export function ShowcaseApp() {
           >
             <RotateCcw size={14} />
             <span className="btn-label">重新开始</span>
+          </button>
+          <button
+            type="button"
+            className="pill-button pill-icon"
+            aria-label={isFullscreen ? '退出全屏沉浸' : '全屏沉浸'}
+            title={isFullscreen ? '退出全屏' : '全屏沉浸'}
+            onClick={toggleFullscreen}
+          >
+            {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
         </div>
       </header>
@@ -344,6 +440,7 @@ export function ShowcaseApp() {
           ref={stageRef}
           characters={characters}
           activeId={active.id}
+          framing={framing}
           onSelect={handleSelect}
           bubbles={bubbles}
         />
@@ -352,8 +449,12 @@ export function ShowcaseApp() {
           activeId={active.id}
           messages={messages}
           pendingIds={pendingIds}
+          speaking={speaking}
+          historyOpen={historyOpen}
           onSelect={handleSelect}
           onSend={(text) => void handleSend(text)}
+          onToggleHistory={toggleHistory}
+          onReset={handleReset}
         />
       </main>
       <span className="sr-only" role="status">

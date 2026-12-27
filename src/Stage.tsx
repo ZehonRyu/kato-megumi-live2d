@@ -7,7 +7,7 @@ import React, {
   useState,
 } from 'react';
 import type { ShowcaseCharacterInfo } from './catalog';
-import { ShowcaseCharacter } from './ShowcaseCharacter';
+import { ShowcaseCharacter, type Framing } from './ShowcaseCharacter';
 import type { Mood } from './persona';
 
 export interface StageBubble {
@@ -23,6 +23,7 @@ export interface StageHandle {
 interface StageProps {
   characters: readonly ShowcaseCharacterInfo[];
   activeId: string;
+  framing: Framing;
   onSelect: (id: string) => void;
   bubbles: Readonly<Record<string, StageBubble | undefined>>;
 }
@@ -54,7 +55,7 @@ const ActorView: React.FC<ActorViewProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [status, setStatus] = useState<ActorStatus>('loading');
   const [attempt, setAttempt] = useState(0);
-  const outfitEn = OUTFIT_EN[info.outfit] ?? 'MODEL';
+  const [revealed, setRevealed] = useState('');
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -77,6 +78,23 @@ const ActorView: React.FC<ActorViewProps> = ({
       character.destroy();
     };
   }, [attempt, info.id, info.pack, register]);
+
+  // Reveal her line character by character, roughly in step with speech + lip sync.
+  useEffect(() => {
+    if (!active || !bubble) {
+      setRevealed('');
+      return;
+    }
+    const full = bubble.text;
+    let cursor = 0;
+    setRevealed('');
+    const timer = window.setInterval(() => {
+      cursor = Math.min(full.length, cursor + 1);
+      setRevealed(full.slice(0, cursor));
+      if (cursor >= full.length) window.clearInterval(timer);
+    }, 92);
+    return () => window.clearInterval(timer);
+  }, [active, bubble?.nonce]);
 
   return (
     <div
@@ -114,48 +132,42 @@ const ActorView: React.FC<ActorViewProps> = ({
         </div>
       )}
 
-      {bubble && (
+      {active && bubble && (
         <div className="actor-bubble" key={bubble.nonce} role="status">
-          <span className="actor-bubble-tag">{info.name} · {info.outfit}</span>
-          <p>{bubble.text}</p>
+          <span className="actor-bubble-tag">
+            <i className="actor-bubble-dot" aria-hidden="true" />
+            {info.name} · {info.outfit}
+          </span>
+          <p>
+            {revealed}
+            {revealed.length < bubble.text.length && <span className="actor-bubble-caret" />}
+          </p>
         </div>
       )}
-
-      <button
-        type="button"
-        className="actor-pick"
-        aria-pressed={active}
-        aria-label={`和${info.name}（${info.outfit}）聊天`}
-        onClick={(event) => {
-          event.stopPropagation();
-          onSelect();
-        }}
-      >
-        <span className="actor-pick-index" aria-hidden="true">
-          {String(index + 1).padStart(2, '0')}
-        </span>
-        <span className="actor-pick-dot" aria-hidden="true" />
-        <span className="actor-pick-text">
-          <span className="actor-pick-name">{info.name}</span>
-          <span className="actor-pick-outfit">
-            {info.outfit} · {outfitEn}
-          </span>
-        </span>
-      </button>
     </div>
   );
 };
 
 export const Stage = forwardRef<StageHandle, StageProps>(function Stage(
-  { characters, activeId, onSelect, bubbles },
+  { characters, activeId, framing, onSelect, bubbles },
   ref
 ) {
   const actorsRef = useRef<Map<string, ShowcaseCharacter>>(new Map());
+  const framingRef = useRef<Framing>(framing);
+  framingRef.current = framing;
 
   const register = useCallback((id: string, character: ShowcaseCharacter | null) => {
-    if (character) actorsRef.current.set(id, character);
-    else actorsRef.current.delete(id);
+    if (character) {
+      character.setFraming(framingRef.current);
+      actorsRef.current.set(id, character);
+    } else {
+      actorsRef.current.delete(id);
+    }
   }, []);
+
+  useEffect(() => {
+    for (const actor of actorsRef.current.values()) actor.setFraming(framing);
+  }, [framing]);
 
   useImperativeHandle(
     ref,
@@ -170,8 +182,10 @@ export const Stage = forwardRef<StageHandle, StageProps>(function Stage(
     []
   );
 
+  const active = characters.find((item) => item.id === activeId) ?? characters[0];
+
   return (
-    <section className="stage-card" aria-label="加藤惠 Live2D 舞台">
+    <section className="stage-card" aria-label={`${active?.name ?? '加藤惠'} Live2D 舞台`}>
       <div className="stage-sky" aria-hidden="true">
         <span className="sky-glow sky-glow-moon" />
         <span className="sky-glow sky-glow-rose" />
@@ -200,7 +214,7 @@ export const Stage = forwardRef<StageHandle, StageProps>(function Stage(
           </span>
           <span className="hud-text">LIVE2D · REAL-TIME RENDER</span>
           <span className="hud-text hud-right">
-            {String(characters.length).padStart(2, '0')} MODELS
+            {active ? `${active.outfit} · ${OUTFIT_EN[active.outfit] ?? 'MODEL'}` : ''}
           </span>
         </div>
         <div className="hud-row hud-row-bottom">
@@ -221,6 +235,32 @@ export const Stage = forwardRef<StageHandle, StageProps>(function Stage(
             register={register}
           />
         ))}
+      </div>
+
+      <div className="outfit-dock" role="tablist" aria-label="切换加藤惠造型">
+        {characters.map((info) => {
+          const selected = info.id === activeId;
+          return (
+            <button
+              key={info.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              className={`outfit-pick${selected ? ' is-active' : ''}`}
+              title={`切换到${info.outfit}造型`}
+              onClick={() => onSelect(info.id)}
+            >
+              <span className="outfit-pick-avatar">
+                <img src={info.avatar} alt="" draggable={false} />
+              </span>
+              <span className="outfit-pick-copy">
+                <span className="outfit-pick-name">{info.name}</span>
+                <span className="outfit-pick-outfit">{info.outfit}</span>
+              </span>
+              <span className="outfit-pick-glow" aria-hidden="true" />
+            </button>
+          );
+        })}
       </div>
     </section>
   );

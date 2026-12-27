@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Send } from 'lucide-react';
+import { ArrowUpRight, History, RotateCcw, Send, X } from 'lucide-react';
 import type { ShowcaseCharacterInfo } from './catalog';
 import { QUICK_PROMPTS, type Mood } from './persona';
 
@@ -15,42 +15,54 @@ interface ChatPanelProps {
   activeId: string;
   messages: readonly ChatMessage[];
   pendingIds: ReadonlySet<string>;
+  speaking: boolean;
+  historyOpen: boolean;
   onSelect: (id: string) => void;
   onSend: (text: string) => void;
+  onToggleHistory: () => void;
+  onReset: () => void;
 }
-
-const OUTFIT_EN: Record<string, string> = {
-  校服: 'UNIFORM',
-  便装: 'CASUAL',
-};
 
 export const ChatPanel: React.FC<ChatPanelProps> = ({
   characters,
   activeId,
   messages,
   pendingIds,
+  speaking,
+  historyOpen,
   onSelect,
   onSend,
+  onToggleHistory,
+  onReset,
 }) => {
   const [input, setInput] = useState('');
-  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const historyBodyRef = useRef<HTMLDivElement | null>(null);
   const active = useMemo(
     () => characters.find((item) => item.id === activeId) ?? characters[0],
     [characters, activeId]
   );
   const pending = Boolean(active && pendingIds.has(active.id));
   const showQuick = messages.length <= 1 && !pending;
-  const activeOutfitEn = active ? OUTFIT_EN[active.outfit] ?? 'MODEL' : 'MODEL';
+  const recent = messages.slice(-3);
 
   useEffect(() => {
     setInput('');
   }, [activeId]);
 
   useEffect(() => {
-    const el = bodyRef.current;
-    if (!el) return;
+    const el = historyBodyRef.current;
+    if (!el || !historyOpen) return;
     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-  }, [messages, pending]);
+  }, [messages, pending, historyOpen]);
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onToggleHistory();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [historyOpen, onToggleHistory]);
 
   const submit = (raw: string) => {
     const text = raw.trim();
@@ -59,143 +71,147 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     onSend(text);
   };
 
+  const statusText = pending
+    ? '她正在思考…'
+    : speaking
+      ? '她正在对你说话'
+      : messages.length > 1
+        ? '她在听你说话'
+        : '说点什么，开启这段对话';
+
   return (
-    <section className="chat-card" aria-label="聊天面板">
-      <header className="chat-head">
-        <div className="chat-meta">
-          <span className="chat-live">
-            <i className="chat-live-dot" aria-hidden="true" />
-            <span>LIVE SESSION</span>
-            <span className="chat-live-code">// {activeOutfitEn}</span>
-          </span>
-          <span className={`chat-state${pending ? ' is-busy' : ''}`}>
-            {pending ? '正在回应' : '在线'}
-          </span>
-        </div>
-        <h2 className="sr-only">和{active?.name ?? '角色'}聊天</h2>
-        <div className="chat-tabs" role="tablist" aria-label="选择聊天角色">
-          {characters.map((info) => {
-            const selected = info.id === activeId;
-            const waiting = pendingIds.has(info.id);
-            return (
+    <>
+      <div className="memory-stream" aria-label="最近的对话">
+        {recent.map((message, index) => (
+          <div
+            key={message.id}
+            className={`memory-item${message.role === 'user' ? ' is-user' : ' is-character'}`}
+            style={{ '--age': index } as React.CSSProperties}
+          >
+            {message.role === 'character' && active && (
+              <span className="memory-avatar">
+                <img src={active.avatar} alt="" draggable={false} />
+              </span>
+            )}
+            <span className="memory-text">{message.text}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="chat-dock">
+        {showQuick && (
+          <div className="quick-prompts" aria-label="试试这样聊">
+            {QUICK_PROMPTS.map((prompt) => (
               <button
-                key={info.id}
+                key={prompt}
                 type="button"
-                role="tab"
-                aria-selected={selected}
-                className={`chat-tab${selected ? ' is-active' : ''}`}
-                title={`和${info.name}（${info.outfit}）聊天`}
-                onClick={() => onSelect(info.id)}
+                className="quick-chip"
+                disabled={pending}
+                onClick={() => submit(prompt)}
               >
-                <span className="chat-tab-avatar">
-                  <img src={info.avatar} alt="" draggable={false} />
-                </span>
-                <span className="chat-tab-label">
-                  <span className="chat-tab-name">{info.name}</span>
-                  <span className="chat-tab-outfit">{info.outfit}</span>
-                </span>
-                {waiting && <span className="chat-tab-dot" aria-hidden="true" />}
+                <ArrowUpRight size={12} strokeWidth={2} aria-hidden="true" />
+                {prompt}
               </button>
-            );
-          })}
-        </div>
-      </header>
-
-      <div className="chat-body" ref={bodyRef}>
-        <div className="chat-session" aria-hidden="true">
-          <span>SESSION START</span>
-        </div>
-        {messages.map((message) =>
-          message.role === 'user' ? (
-            <div key={message.id} className="msg-row is-user">
-              <div className="msg-bubble">{message.text}</div>
-            </div>
-          ) : (
-            <div key={message.id} className="msg-row is-character">
-              {active && (
-                <span className="msg-avatar-wrap">
-                  <img
-                    className="msg-avatar"
-                    src={active.avatar}
-                    alt=""
-                    draggable={false}
-                  />
-                </span>
-              )}
-              <div className="msg-bubble">{message.text}</div>
-            </div>
-          )
-        )}
-
-        {pending && active && (
-          <div className="msg-row is-character">
-            <span className="msg-avatar-wrap">
-              <img className="msg-avatar" src={active.avatar} alt="" draggable={false} />
-            </span>
-            <div className="msg-bubble msg-typing" aria-label={`${active.name}正在输入`}>
-              <span />
-              <span />
-              <span />
-              <span />
-            </div>
+            ))}
           </div>
         )}
-      </div>
 
-      {showQuick && (
-        <div className="chat-quick" aria-label="试试这样聊">
-          {QUICK_PROMPTS.map((prompt) => (
+        <div className={`compose-dock${pending ? ' is-thinking' : ''}${speaking ? ' is-speaking' : ''}`}>
+          <div className="dock-status" aria-live="polite">
+            <i className="dock-status-dot" aria-hidden="true" />
+            <span>{statusText}</span>
             <button
-              key={prompt}
               type="button"
-              className="quick-chip"
-              disabled={pending}
-              onClick={() => submit(prompt)}
+              className="dock-history-button"
+              aria-label="展开完整对话记录"
+              title="完整对话记录"
+              onClick={onToggleHistory}
             >
-              <ArrowUpRight size={12} strokeWidth={2} aria-hidden="true" />
-              {prompt}
+              <History size={13} />
+              <span>记录 · {Math.max(0, messages.length - 1)}</span>
             </button>
-          ))}
-        </div>
-      )}
+          </div>
 
-      <div className="chat-compose">
-        <form
-          className="compose-row"
-          onSubmit={(event) => {
-            event.preventDefault();
-            submit(input);
-          }}
-        >
-          <input
-            className="compose-input"
-            type="text"
-            value={input}
-            maxLength={400}
-            autoComplete="off"
-            enterKeyHint="send"
-            placeholder={active ? `和${active.name}说点什么…` : '说点什么…'}
-            aria-label={active ? `给${active.name}发消息` : '发消息'}
-            onChange={(event) => setInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                submit(input);
-              }
+          <form
+            className="compose-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              submit(input);
             }}
-          />
-          <button
-            type="submit"
-            className="send-button"
-            aria-label="发送"
-            title="发送"
-            disabled={pending || !input.trim()}
           >
-            <Send size={16} strokeWidth={2.2} />
-          </button>
-        </form>
-        <p className="compose-note">AI 扮演角色 · 对话仅供展示</p>
+            <input
+              className="compose-input"
+              type="text"
+              value={input}
+              maxLength={400}
+              autoComplete="off"
+              enterKeyHint="send"
+              placeholder={active ? `和${active.name}说点什么…` : '说点什么…'}
+              aria-label={active ? `给${active.name}发消息` : '发消息'}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  submit(input);
+                }
+              }}
+            />
+            <button
+              type="submit"
+              className="send-button"
+              aria-label="发送"
+              title="发送"
+              disabled={pending || !input.trim()}
+            >
+              <Send size={16} strokeWidth={2.2} />
+            </button>
+          </form>
+        </div>
       </div>
-    </section>
+
+      <aside
+        className={`history-drawer${historyOpen ? ' is-open' : ''}`}
+        aria-label="完整对话记录"
+        aria-hidden={!historyOpen}
+      >
+        <header className="drawer-head">
+          <div>
+            <span className="drawer-kicker">CONVERSATION LOG</span>
+            <h2>{active?.name ?? '加藤惠'} · {active?.outfit ?? '校服'}</h2>
+          </div>
+          <button
+            type="button"
+            className="drawer-close"
+            aria-label="收起对话记录"
+            onClick={onToggleHistory}
+          >
+            <X size={16} />
+          </button>
+        </header>
+        <div className="drawer-body" ref={historyBodyRef}>
+          <div className="drawer-session">SESSION START</div>
+          {messages.map((message) => (
+            <div key={message.id} className={`drawer-msg is-${message.role}`}>
+              <div className="drawer-msg-bubble">{message.text}</div>
+            </div>
+          ))}
+          {pending && (
+            <div className="drawer-msg is-character">
+              <div className="drawer-msg-bubble drawer-typing" aria-label="正在输入">
+                <span />
+                <span />
+                <span />
+              </div>
+            </div>
+          )}
+        </div>
+        <footer className="drawer-foot">
+          <button type="button" className="drawer-reset" onClick={onReset}>
+            <RotateCcw size={13} />
+            重新开始当前对话
+          </button>
+        </footer>
+      </aside>
+    </>
   );
 };

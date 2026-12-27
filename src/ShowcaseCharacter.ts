@@ -25,10 +25,13 @@ const MOUTH_FORM: Record<Mood, number> = {
   smug: 0.48,
 };
 
+export type Framing = 'portrait' | 'close';
+
 /** Static-head stage controls for one portrait: cursor eyes, auto blink, talking mouth. */
 export class ShowcaseCharacter {
   private readonly canvas: HTMLCanvasElement;
   private readonly pack: CharacterPack;
+  private framing: Framing = 'portrait';
   private player: CuteRigPlayer | null = null;
   private rafId = 0;
   private lastMs = 0;
@@ -57,19 +60,32 @@ export class ShowcaseCharacter {
     }
   }
 
+  public setFraming(framing: Framing): void {
+    if (this.framing === framing) return;
+    this.framing = framing;
+    this.applyView();
+  }
+
   private applyView(): void {
     const player = this.player;
     if (!player || !this.ready) return;
     const rect = this.canvas.getBoundingClientRect();
     const boxAspect = rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 0.6;
+    const close = this.framing === 'close';
     if (this.rigAspect < 0.55) {
-      // Tall full-body rigs (casual outfit) get framed around the upper body to match the bust shot.
-      player.setView({ zoom: 1.46, panX: 0, panY: -0.46 });
+      // Tall full-body rig (casual outfit): crop to a waist-up portrait that matches the uniform bust.
+      player.setView({
+        zoom: close ? 2.15 : 1.8,
+        panX: 0,
+        panY: close ? -0.98 : -0.62,
+      });
       return;
     }
-    // Keep the bust shot filling the column even when the stage gets narrower than the rig.
-    const zoom = clamp(1.02 * (this.rigAspect / boxAspect), 1.03, 1.3);
-    player.setView({ zoom, panX: 0, panY: -0.03 });
+    // Keep the bust shot filling the stage, with an optional intimate close-up framing.
+    const zoom = close
+      ? clamp(1.5 * (this.rigAspect / boxAspect), 1.5, 1.95)
+      : clamp(1.22 * (this.rigAspect / boxAspect), 1.22, 1.5);
+    player.setView({ zoom, panX: 0, panY: close ? -0.35 : -0.18 });
   }
 
   public async load(): Promise<void> {
