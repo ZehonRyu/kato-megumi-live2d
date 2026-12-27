@@ -1,0 +1,193 @@
+import { CuteRigPlayer } from 'banana-live2d-player';
+import type { CharacterPack } from './types';
+import type { Mood } from './persona';
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+
+/** Part PNGs in these packs use site-relative "./characters/..." paths; keep them relative to the page. */
+function resolvePageAssetUrl(src: string): string {
+  if (!src || /^(?:https?:|data:|blob:)/i.test(src)) return src;
+  try {
+    return new URL(src, document.baseURI).toString();
+  } catch {
+    return src;
+  }
+}
+
+const MOUTH_FORM: Record<Mood, number> = {
+  default: 0.22,
+  happy: 0.6,
+  focused: 0.3,
+  amused: 0.5,
+  sleepy: 0.18,
+  shy: 0.15,
+  surprised: 0.32,
+  smug: 0.48,
+};
+
+/** Static-head stage controls for one portrait: cursor eyes, auto blink, talking mouth. */
+export class ShowcaseCharacter {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly pack: CharacterPack;
+  private player: CuteRigPlayer | null = null;
+  private rafId = 0;
+  private lastMs = 0;
+  private disposed = false;
+  private ready = false;
+  private rigAspect = 0.667;
+  private readonly resizeObserver: ResizeObserver | null = null;
+
+  private gazeTargetX = 0;
+  private gazeTargetY = 0;
+  private gazeX = 0;
+  private gazeY = 0;
+
+  private mood: Mood = 'default';
+  private mouthForm = MOUTH_FORM.default;
+  private talkStart = 0;
+  private talkUntil = 0;
+
+  constructor(canvas: HTMLCanvasElement, pack: CharacterPack) {
+    this.canvas = canvas;
+    this.pack = pack;
+    window.addEventListener('pointermove', this.handlePointerMove, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.applyView());
+      this.resizeObserver.observe(canvas);
+    }
+  }
+
+  private applyView(): void {
+    const player = this.player;
+    if (!player || !this.ready) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const boxAspect = rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 0.6;
+    if (this.rigAspect < 0.55) {
+      // Tall full-body rigs (casual outfit) get framed around the upper body to match the bust shot.
+      player.setView({ zoom: 1.46, panX: 0, panY: -0.46 });
+      return;
+    }
+    // Keep the bust shot filling the column even when the stage gets narrower than the rig.
+    const zoom = clamp(1.02 * (this.rigAspect / boxAspect), 1.03, 1.3);
+    player.setView({ zoom, panX: 0, panY: -0.03 });
+  }
+
+  public async load(): Promise<void> {
+    const player = new CuteRigPlayer(this.canvas, {
+      autoBlink: true,
+      autoBreath: false,
+      cursorFollow: false,
+      resolveAssetUrl: resolvePageAssetUrl,
+      physicsConfig: { breathEnabled: false, autoBlink: true, blinkInterval: 3.6 },
+      renderOptions: {
+        showMeshWireframe: false,
+        showPivots: false,
+        showBounds: false,
+        backgroundStyle: 'transparent',
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+      },
+    });
+    this.player = player;
+    try {
+      const manifest = await player.loadRigUrl(this.pack.rigUrl, {
+        renderConfig: this.pack.render,
+        resolveAssetUrl: resolvePageAssetUrl,
+      });
+      if (this.disposed) return;
+      this.rigAspect = manifest.canvasWidth / manifest.canvasHeight;
+      this.ready = true;
+      this.applyView();
+      this.lastMs = performance.now();
+      this.loop(this.lastMs);
+    } catch (err) {
+      if (this.player === player) this.player = null;
+      try {
+        player.destroy();
+      } catch {
+        // Ignore cleanup failures after a failed load.
+      }
+      if (!this.disposed) throw err;
+    }
+  }
+
+  public talk(mood: Mood, durationMs: number): void {
+    this.mood = mood;
+    const now = performance.now();
+    this.talkStart = now;
+    this.talkUntil = now + Math.max(320, durationMs);
+  }
+
+  public silence(): void {
+    this.talkUntil = 0;
+  }
+
+  public destroy(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    cancelAnimationFrame(this.rafId);
+    window.removeEventListener('pointermove', this.handlePointerMove);
+    this.resizeObserver?.disconnect();
+    const player = this.player;
+    this.player = null;
+    try {
+      player?.destroy();
+    } catch {
+      // Canvas may already be gone during page teardown.
+    }
+  }
+
+  private readonly handlePointerMove = (event: PointerEvent): void => {
+    if (!this.ready || this.disposed) return;
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.38;
+    const rx = Math.max(rect.width * 0.9, 140);
+    const ry = Math.max(rect.height * 0.55, 140);
+    this.gazeTargetX = Math.tanh((event.clientX - cx) / rx);
+    this.gazeTargetY = Math.tanh(-(event.clientY - cy) / ry);
+  };
+
+  private readonly loop = (nowMs: number): void => {
+    if (this.disposed) return;
+    const player = this.player;
+    if (!player || !this.ready) return;
+    this.rafId = requestAnimationFrame(this.loop);
+
+    const dt = this.lastMs > 0 ? clamp((nowMs - this.lastMs) / 1000, 0, 0.05) : 1 / 60;
+    this.lastMs = nowMs;
+
+    const gazeAlpha = 1 - Math.exp(-7.5 * dt);
+    this.gazeX += (this.gazeTargetX - this.gazeX) * gazeAlpha;
+    this.gazeY += (this.gazeTargetY - this.gazeY) * gazeAlpha;
+    player.setParam('ParamEyeBallX', clamp(this.gazeX * 0.82, -1, 1));
+    player.setParam('ParamEyeBallY', clamp(this.gazeY * 0.66, -1, 1));
+
+    // Keep the head and body perfectly still; only eyes, blink and mouth move.
+    player.setParam('ParamAngleX', 0);
+    player.setParam('ParamAngleY', 0);
+    player.setParam('ParamAngleZ', 0);
+    player.setParam('ParamBodyAngleX', 0);
+    player.setParam('ParamBodyAngleY', 0);
+    player.setParam('ParamBodyAngleZ', 0);
+
+    let mouthOpen = 0;
+    if (nowMs < this.talkUntil) {
+      const elapsed = Math.max(0, (nowMs - this.talkStart) / 1000);
+      const remaining = Math.max(0, (this.talkUntil - nowMs) / 1000);
+      const envelope = Math.min(1, elapsed / 0.1, remaining / 0.16);
+      const syllable = 0.5 + 0.5 * Math.sin(elapsed * 19 + Math.sin(elapsed * 7.1) * 1.2);
+      const accent = 0.5 + 0.5 * Math.sin(elapsed * 33.0);
+      mouthOpen = envelope * (0.14 + 0.64 * syllable * (0.72 + 0.28 * accent));
+    }
+    player.setParam('ParamMouthOpenY', mouthOpen);
+
+    const formAlpha = 1 - Math.exp(-8 * dt);
+    this.mouthForm += (MOUTH_FORM[this.mood] - this.mouthForm) * formAlpha;
+    player.setParam('ParamMouthForm', this.mouthForm);
+
+    player.step(dt, nowMs / 1000);
+  };
+}

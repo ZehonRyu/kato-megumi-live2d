@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "kato-megumi",
+  "order": 97,
+  "accent": "#C94A6A",
+  "assetBase": "./characters/kato-megumi",
+  "rig": "rig.json",
+  "avatar": {
+    "candidates": [
+      "avatar.png"
+    ],
+    "badgeStyle": "portrait"
+  },
+  "license": "All Rights Reserved (third-party character; local personal non-commercial practice only)",
+  "i18n": {
+    "zh-CN": {
+      "name": "加藤惠·校服",
+      "studioTitle": "加藤惠 Studio",
+      "tagline": "路人女主的养成方法 · 正面校服可动版",
+      "featureHint": "个人本地练习用 · 7 层生成式补画 · 眨眼/口型",
+      "keywords": "加藤惠 路人女主 加藤恵 saekano megumi"
+    },
+    "zh-TW": {
+      "name": "加藤惠·校服",
+      "studioTitle": "加藤惠 Studio",
+      "tagline": "路人女主的養成方法 · 正面校服可動版",
+      "featureHint": "个人本地练习用 · 7 层生成式补画 · 眨眼/口型",
+      "keywords": "加藤惠 路人女主 加藤恵 saekano megumi"
+    },
+    "en": {
+      "name": "Megumi Kato (Uniform)",
+      "studioTitle": "Megumi Studio",
+      "tagline": "Saekano · Uniform Rig",
+      "featureHint": "Local personal practice · generative blink & lip-sync",
+      "keywords": "megumi kato saekano heroine"
+    },
+    "ja": {
+      "name": "加藤恵·制服",
+      "studioTitle": "加藤恵 Studio",
+      "tagline": "冴えない彼女の育てかた · 制服モデル",
+      "featureHint": "個人ローカル練習用 · 生成補完まばたき/口パク",
+      "keywords": "加藤恵 冴えない彼女の育てかた"
+    },
+    "ko": {
+      "name": "카토 메구미 (교복)",
+      "studioTitle": "메구미 Studio",
+      "tagline": "색이 없는 여주인공 · 교복 모델",
+      "featureHint": "Local personal practice · generative blink & lip-sync",
+      "keywords": "카토 메구미 메구미"
+    }
+  },
+  "render": {
+    "bangsShadow": {
+      "alpha": 0,
+      "offsetY": 0
+    },
+    "eyeGaze": {
+      "irisX": 8,
+      "irisUpY": 4,
+      "irisDownY": 4.5,
+      "pupilX": 8,
+      "pupilUpY": 4,
+      "pupilDownY": 4.5,
+      "highlightMainX": 8,
+      "highlightMainY": 4,
+      "highlightSubX": 8,
+      "highlightSubY": 4
+    }
+  },
+  "agentChat": {
+    "endpoint": "http://127.0.0.1:5188"
+  },
+  "motion": {
+    "staticHead": true
+  }
+}

@@ -1,0 +1,231 @@
+{
+  "schema": 2,
+  "modelName": "kato-megumi-casual",
+  "version": "0.5.0",
+  "canvasWidth": 1000,
+  "canvasHeight": 2255,
+  "headPivot": [
+    645,
+    400.04
+  ],
+  "neckPivot": [
+    645,
+    490.01
+  ],
+  "eyeRCenter": [
+    593,
+    342.08
+  ],
+  "eyeLCenter": [
+    703,
+    349.98
+  ],
+  "mouthCenter": [
+    633,
+    427.1
+  ],
+  "bust": false,
+  "hairHang": 0.35,
+  "parts": [
+    {
+      "id": "body_generic",
+      "name": "body_generic",
+      "nameZh": "body_generic",
+      "group": "body",
+      "zIndex": 0,
+      "pivot": [
+        645,
+        400.04
+      ],
+      "meshCols": 14,
+      "meshRows": 18,
+      "src": "./characters/kato-megumi-casual/parts/body_generic.png",
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "w": 1000,
+        "h": 2255
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_R_generic",
+      "name": "eye_R_generic",
+      "nameZh": "eye_R_generic",
+      "group": "face",
+      "zIndex": 20,
+      "pivot": [
+        593,
+        342.08
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/kato-megumi-casual/parts/eye_R_generic.png",
+      "bounds": {
+        "x": 532,
+        "y": 288,
+        "w": 122,
+        "h": 108
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_R_iris",
+      "name": "eye_R_iris",
+      "nameZh": "eye_R_iris",
+      "group": "face",
+      "zIndex": 22,
+      "pivot": [
+        593,
+        342.08
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/kato-megumi-casual/parts/eye_R_iris.png",
+      "bounds": {
+        "x": 532,
+        "y": 288,
+        "w": 122,
+        "h": 108
+      },
+      "visible": true,
+      "opacity": 1,
+      "role": "eye_iris"
+    },
+    {
+      "id": "eye_R_closed",
+      "name": "eye_R_closed",
+      "nameZh": "eye_R_closed",
+      "group": "face",
+      "zIndex": 34,
+      "pivot": [
+        593,
+        342.08
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/kato-megumi-casual/parts/eye_R_closed.png",
+      "bounds": {
+        "x": 532,
+        "y": 288,
+        "w": 122,
+        "h": 100
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_L_generic",
+      "name": "eye_L_generic",
+      "nameZh": "eye_L_generic",
+      "group": "face",
+      "zIndex": 20,
+      "pivot": [
+        703,
+        349.98
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/kato-megumi-casual/parts/eye_L_generic.png",
+      "bounds": {
+        "x": 643,
+        "y": 296,
+        "w": 122,
+        "h": 107
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_L_iris",
+      "name": "eye_L_iris",
+      "nameZh": "eye_L_iris",
+      "group": "face",
+      "zIndex": 22,
+      "pivot": [
+        703,
+        349.98
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/kato-megumi-casual/parts/eye_L_iris.png",
+      "bounds": {
+        "x": 643,
+        "y": 296,
+        "w": 122,
+        "h": 107
+      },
+      "visible": true,
+      "opacity": 1,
+      "role": "eye_iris"
+    },
+    {
+      "id": "eye_L_closed",
+      "name": "eye_L_closed",
+      "nameZh": "eye_L_closed",
+      "group": "face",
+      "zIndex": 34,
+      "pivot": [
+        703,
+        349.98
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/kato-megumi-casual/parts/eye_L_closed.png",
+      "bounds": {
+        "x": 648,
+        "y": 296,
+        "w": 115,
+        "h": 107
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "mouth_closed",
+      "name": "mouth_closed",
+      "nameZh": "mouth_closed",
+      "group": "face",
+      "zIndex": 40,
+      "pivot": [
+        633,
+        427.1
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/kato-megumi-casual/parts/mouth_closed.png",
+      "bounds": {
+        "x": 595,
+        "y": 413,
+        "w": 65,
+        "h": 32
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "mouth_cavity",
+      "name": "mouth_cavity",
+      "nameZh": "mouth_cavity",
+      "group": "face",
+      "zIndex": 35,
+      "pivot": [
+        633,
+        427.1
+      ],
+      "meshCols": 8,
+      "meshRows": 6,
+      "src": "./characters/kato-megumi-casual/parts/mouth_cavity.png",
+      "bounds": {
+        "x": 616,
+        "y": 410,
+        "w": 44,
+        "h": 28
+      },
+      "visible": true,
+      "opacity": 1
+    }
+  ]
+}
