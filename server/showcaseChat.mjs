@@ -153,6 +153,17 @@ async function askModel(config, systemPrompt, history, message) {
   return parseModelReply(typeof content === 'string' ? content : '');
 }
 
+function clientIp(req) {
+  const remote = req.socket?.remoteAddress || 'unknown';
+  const loopback = remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
+  if (loopback) {
+    const raw = req.headers['x-forwarded-for'];
+    const forwarded = (Array.isArray(raw) ? raw[0] : raw || '').split(',')[0].trim();
+    if (forwarded) return forwarded;
+  }
+  return remote;
+}
+
 export function createShowcaseChatMiddleware(env = {}) {
   const config = resolveLlmConfig(env);
   /** @type {Map<string, number[]>} */
@@ -198,7 +209,7 @@ export function createShowcaseChatMiddleware(env = {}) {
       return;
     }
 
-    const ip = req.socket?.remoteAddress || 'unknown';
+    const ip = clientIp(req);
     if (!takeToken(ip)) {
       sendJson(res, 429, { ok: false, error: 'rate_limited' });
       return;
