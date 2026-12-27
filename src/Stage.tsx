@@ -29,8 +29,14 @@ interface StageProps {
 
 type ActorStatus = 'loading' | 'ready' | 'error';
 
+const OUTFIT_EN: Record<string, string> = {
+  校服: 'UNIFORM',
+  便装: 'CASUAL',
+};
+
 interface ActorViewProps {
   info: ShowcaseCharacterInfo;
+  index: number;
   active: boolean;
   bubble?: StageBubble;
   onSelect: () => void;
@@ -39,6 +45,7 @@ interface ActorViewProps {
 
 const ActorView: React.FC<ActorViewProps> = ({
   info,
+  index,
   active,
   bubble,
   onSelect,
@@ -47,6 +54,7 @@ const ActorView: React.FC<ActorViewProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [status, setStatus] = useState<ActorStatus>('loading');
   const [attempt, setAttempt] = useState(0);
+  const outfitEn = OUTFIT_EN[info.outfit] ?? 'MODEL';
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -76,17 +84,23 @@ const ActorView: React.FC<ActorViewProps> = ({
       data-actor={info.id}
       onClick={onSelect}
     >
+      <span className="actor-halo" aria-hidden="true" />
       <canvas ref={canvasRef} className="actor-canvas" aria-hidden="true" />
 
       {status === 'loading' && (
         <div className="actor-state" aria-hidden="true">
-          <span className="actor-spinner" />
-          <span>加载中…</span>
+          <span className="actor-loader">
+            <span className="actor-loader-ring" />
+            <span className="actor-loader-core" />
+          </span>
+          <span className="actor-state-title">载入角色模型</span>
+          <span className="actor-state-sub">LOADING · RIG {String(index + 1).padStart(2, '0')}</span>
         </div>
       )}
       {status === 'error' && (
         <div className="actor-state actor-state-error" role="status">
-          <span>没有加载出来</span>
+          <span className="actor-state-sub">ERR · MODEL NOT FOUND</span>
+          <span className="actor-state-title">没有加载出来</span>
           <button
             type="button"
             className="actor-retry"
@@ -102,7 +116,8 @@ const ActorView: React.FC<ActorViewProps> = ({
 
       {bubble && (
         <div className="actor-bubble" key={bubble.nonce} role="status">
-          {bubble.text}
+          <span className="actor-bubble-tag">{info.name} · {info.outfit}</span>
+          <p>{bubble.text}</p>
         </div>
       )}
 
@@ -116,9 +131,16 @@ const ActorView: React.FC<ActorViewProps> = ({
           onSelect();
         }}
       >
+        <span className="actor-pick-index" aria-hidden="true">
+          {String(index + 1).padStart(2, '0')}
+        </span>
         <span className="actor-pick-dot" aria-hidden="true" />
-        <span className="actor-pick-name">{info.name}</span>
-        <span className="actor-pick-outfit">{info.outfit}</span>
+        <span className="actor-pick-text">
+          <span className="actor-pick-name">{info.name}</span>
+          <span className="actor-pick-outfit">
+            {info.outfit} · {outfitEn}
+          </span>
+        </span>
       </button>
     </div>
   );
@@ -150,18 +172,49 @@ export const Stage = forwardRef<StageHandle, StageProps>(function Stage(
 
   return (
     <section className="stage-card" aria-label="加藤惠 Live2D 舞台">
-      <div className="stage-decor" aria-hidden="true">
-        <span className="stage-arc" />
-        <span className="stage-arc stage-arc-outer" />
-        <span className="stage-petal stage-petal-a" />
-        <span className="stage-petal stage-petal-b" />
-        <span className="stage-petal stage-petal-c" />
+      <div className="stage-sky" aria-hidden="true">
+        <span className="sky-glow sky-glow-moon" />
+        <span className="sky-glow sky-glow-rose" />
+        <span className="sky-glow sky-glow-cyan" />
+        <span className="sky-grid" />
+        <span className="sky-ring sky-ring-1" />
+        <span className="sky-ring sky-ring-2" />
+        <span className="sky-ring sky-ring-3" />
+        <span className="sky-breath" />
       </div>
+
+      <div className="stage-ghost" aria-hidden="true">
+        <span className="stage-ghost-kanji">加藤惠</span>
+        <span className="stage-ghost-romaji">KATO MEGUMI · 冴えない彼女の育てかた</span>
+      </div>
+
+      <div className="stage-hud" aria-hidden="true">
+        <span className="hud-corner hud-tl" />
+        <span className="hud-corner hud-tr" />
+        <span className="hud-corner hud-bl" />
+        <span className="hud-corner hud-br" />
+        <div className="hud-row hud-row-top">
+          <span className="hud-chip">
+            <i className="hud-dot" />
+            STAGE 01
+          </span>
+          <span className="hud-text">LIVE2D · REAL-TIME RENDER</span>
+          <span className="hud-text hud-right">
+            {String(characters.length).padStart(2, '0')} MODELS
+          </span>
+        </div>
+        <div className="hud-row hud-row-bottom">
+          <span className="hud-text hud-serif">「 路人女主的养成方法 」</span>
+          <span className="hud-text hud-right">MEGUMI KATO · CHARACTER ARCHIVE</span>
+        </div>
+      </div>
+
       <div className="stage-actors">
-        {characters.map((info) => (
+        {characters.map((info, index) => (
           <ActorView
             key={info.id}
             info={info}
+            index={index}
             active={info.id === activeId}
             bubble={info.id === activeId ? bubbles[info.id] : undefined}
             onSelect={() => onSelect(info.id)}

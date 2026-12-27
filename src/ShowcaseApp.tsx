@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { RotateCcw, VolumeX } from 'lucide-react';
+import { Ambient } from './Ambient';
 import { getShowcaseCharacters, type ShowcaseCharacterInfo } from './catalog';
 import { ChatPanel, type ChatMessage } from './ChatPanel';
 import { requestReply, type ChatTurn } from './chat';
@@ -39,6 +40,15 @@ function pickVoice(synth: SpeechSynthesis): SpeechSynthesisVoice | undefined {
     ) ?? zh[0]
   );
 }
+
+const EqualizerIcon = () => (
+  <span className="eq-bars" aria-hidden="true">
+    <i />
+    <i />
+    <i />
+    <i />
+  </span>
+);
 
 export function ShowcaseApp() {
   const characters = useMemo<ShowcaseCharacterInfo[]>(() => getShowcaseCharacters(), []);
@@ -274,35 +284,46 @@ export function ShowcaseApp() {
 
   const active = characters.find((item) => item.id === activeId) ?? characters[0];
   const messages = threads[active.id] ?? [];
+  const pending = pendingIds.has(active.id);
 
   return (
     <div className="showcase-shell">
       <div className="showcase-bg" aria-hidden="true">
-        <span className="bg-blob bg-blob-a" />
-        <span className="bg-blob bg-blob-b" />
-        <span className="bg-blob bg-blob-c" />
+        <span className="bg-aurora bg-aurora-a" />
+        <span className="bg-aurora bg-aurora-b" />
+        <span className="bg-aurora bg-aurora-c" />
+        <span className="bg-grid" />
+        <span className="bg-vignette" />
+        <span className="bg-noise" />
       </div>
+      <Ambient />
 
       <header className="showcase-top">
         <div className="showcase-brand">
           <span className="showcase-mark" aria-hidden="true">
-            惠
+            <span className="showcase-mark-glyph">惠</span>
           </span>
           <div className="showcase-title">
             <h1>加藤惠</h1>
-            <p>Live2D 互动展示</p>
+            <p>
+              KATO MEGUMI <i aria-hidden="true">/</i> LIVE2D SHOWCASE
+            </p>
           </div>
+          <span className="brand-status" aria-hidden="true">
+            <i className="brand-status-dot" />
+            LINKED
+          </span>
         </div>
         <div className="top-actions">
           <button
             type="button"
-            className={`pill-button${voiceOn ? ' is-on' : ''}`}
+            className={`pill-button pill-voice${voiceOn ? ' is-on' : ''}`}
             aria-pressed={voiceOn}
             aria-label={voiceOn ? '关闭角色语音' : '开启角色语音'}
             title={voiceOn ? '朗读已开启（浏览器语音）' : '朗读已关闭'}
             onClick={toggleVoice}
           >
-            {voiceOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
+            {voiceOn ? <EqualizerIcon /> : <VolumeX size={15} />}
             <span className="btn-label">{voiceOn ? '语音开' : '语音关'}</span>
           </button>
           <button
@@ -335,6 +356,9 @@ export function ShowcaseApp() {
           onSend={(text) => void handleSend(text)}
         />
       </main>
+      <span className="sr-only" role="status">
+        {pending ? `${active.name}正在回应` : ''}
+      </span>
     </div>
   );
 }

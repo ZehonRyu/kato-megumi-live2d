@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Send } from 'lucide-react';
+import { ArrowUpRight, Send } from 'lucide-react';
 import type { ShowcaseCharacterInfo } from './catalog';
 import { QUICK_PROMPTS, type Mood } from './persona';
 
@@ -19,6 +19,11 @@ interface ChatPanelProps {
   onSend: (text: string) => void;
 }
 
+const OUTFIT_EN: Record<string, string> = {
+  校服: 'UNIFORM',
+  便装: 'CASUAL',
+};
+
 export const ChatPanel: React.FC<ChatPanelProps> = ({
   characters,
   activeId,
@@ -35,6 +40,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   );
   const pending = Boolean(active && pendingIds.has(active.id));
   const showQuick = messages.length <= 1 && !pending;
+  const activeOutfitEn = active ? OUTFIT_EN[active.outfit] ?? 'MODEL' : 'MODEL';
 
   useEffect(() => {
     setInput('');
@@ -56,6 +62,16 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   return (
     <section className="chat-card" aria-label="聊天面板">
       <header className="chat-head">
+        <div className="chat-meta">
+          <span className="chat-live">
+            <i className="chat-live-dot" aria-hidden="true" />
+            <span>LIVE SESSION</span>
+            <span className="chat-live-code">// {activeOutfitEn}</span>
+          </span>
+          <span className={`chat-state${pending ? ' is-busy' : ''}`}>
+            {pending ? '正在回应' : '在线'}
+          </span>
+        </div>
         <h2 className="sr-only">和{active?.name ?? '角色'}聊天</h2>
         <div className="chat-tabs" role="tablist" aria-label="选择聊天角色">
           {characters.map((info) => {
@@ -71,9 +87,12 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                 title={`和${info.name}（${info.outfit}）聊天`}
                 onClick={() => onSelect(info.id)}
               >
-                <img src={info.avatar} alt="" draggable={false} />
+                <span className="chat-tab-avatar">
+                  <img src={info.avatar} alt="" draggable={false} />
+                </span>
                 <span className="chat-tab-label">
-                  {info.name}·{info.outfit}
+                  <span className="chat-tab-name">{info.name}</span>
+                  <span className="chat-tab-outfit">{info.outfit}</span>
                 </span>
                 {waiting && <span className="chat-tab-dot" aria-hidden="true" />}
               </button>
@@ -83,6 +102,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       </header>
 
       <div className="chat-body" ref={bodyRef}>
+        <div className="chat-session" aria-hidden="true">
+          <span>SESSION START</span>
+        </div>
         {messages.map((message) =>
           message.role === 'user' ? (
             <div key={message.id} className="msg-row is-user">
@@ -91,12 +113,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           ) : (
             <div key={message.id} className="msg-row is-character">
               {active && (
-                <img
-                  className="msg-avatar"
-                  src={active.avatar}
-                  alt=""
-                  draggable={false}
-                />
+                <span className="msg-avatar-wrap">
+                  <img
+                    className="msg-avatar"
+                    src={active.avatar}
+                    alt=""
+                    draggable={false}
+                  />
+                </span>
               )}
               <div className="msg-bubble">{message.text}</div>
             </div>
@@ -105,8 +129,11 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
         {pending && active && (
           <div className="msg-row is-character">
-            <img className="msg-avatar" src={active.avatar} alt="" draggable={false} />
+            <span className="msg-avatar-wrap">
+              <img className="msg-avatar" src={active.avatar} alt="" draggable={false} />
+            </span>
             <div className="msg-bubble msg-typing" aria-label={`${active.name}正在输入`}>
+              <span />
               <span />
               <span />
               <span />
@@ -125,6 +152,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               disabled={pending}
               onClick={() => submit(prompt)}
             >
+              <ArrowUpRight size={12} strokeWidth={2} aria-hidden="true" />
               {prompt}
             </button>
           ))}
