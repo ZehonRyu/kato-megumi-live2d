@@ -5,6 +5,10 @@
  * 未配置或调用失败时返回 { ok: false }，由前端回退到本地离线人设。
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 const MOODS = ['default', 'happy', 'focused', 'amused', 'sleepy', 'shy', 'surprised', 'smug'];
 
 export const KATO_PERSONA = `你是加藤惠（加藤恵 / Katō Megumi），《路人女主的养成方法》的女主角，私立丰之崎学园三年级生，同人游戏社团 blessing software 的企划兼第二导演。你正在一个作品展示页里陪来访者聊天。
@@ -22,11 +26,65 @@ export const KATO_PERSONA = `你是加藤惠（加藤恵 / Katō Megumi），《
 - 可以自然提到作品里的细节（侦探坡的白色贝雷帽、blessing software、冬 Comi、游戏脚本、回波波头），但不要堆砌。
 - 对方是来看展示页的普通访客，不要默认叫对方「伦也君」，除非对方这样自我介绍或主动提到。
 
-【输出格式】只输出一个 JSON 对象，不要 markdown 代码块，不要解释：
+【输出格式】只输出一个 JSON 对象，不要 markdown 代码块，不要解释；台词里不要出现括号、情绪标签或旁白，情绪只写进 mood 字段：
 {"line":"台词","mood":"default|happy|focused|amused|sleepy|shy|surprised|smug"}`;
 
 const SCENE_UNIFORM = '当前是校服造型：放学后的教室，语气平和，稍微克制一点。';
 const SCENE_CASUAL = '当前是便装造型：周末的私下时间，语气可以更放松、亲近一点。';
+
+const STYLE_FILE = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  'data',
+  'megumi-style.jsonl'
+);
+
+function loadStyleExamples() {
+  try {
+    return fs.readFileSync(STYLE_FILE, 'utf8')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => JSON.parse(line))
+      .filter((item) => item && typeof item.q === 'string' && typeof item.line === 'string')
+      .slice(0, 200);
+  } catch {
+    return [];
+  }
+}
+
+const STYLE_EXAMPLES = loadStyleExamples();
+
+function bigrams(text) {
+  const clean = String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const out = new Set();
+  for (let i = 0; i + 1 < clean.length; i++) out.add(clean.slice(i, i + 2));
+  return out;
+}
+
+function pickStyleExamples(message, limit = 3) {
+  if (!STYLE_EXAMPLES.length) return '';
+  const target = bigrams(message);
+  const scored = STYLE_EXAMPLES.map((item, index) => {
+    let score = 0;
+    for (const gram of bigrams(item.q)) if (target.has(gram)) score += 1;
+    return { item, index, score };
+  });
+  scored.sort((a, b) => b.score - a.score || a.index - b.index);
+  const chosen = scored.slice(0, limit);
+  return chosen
+    .map(({ item }) => `访客：${item.q}\n加藤惠：${item.line}`)
+    .join('\n');
+}
+
+function sanitizeMemory(memory) {
+  if (!Array.isArray(memory)) return [];
+  return memory
+    .filter((item) => typeof item === 'string')
+    .map((item) => clampText(item, 60))
+    .filter(Boolean)
+    .slice(0, 6);
+}
 
 const MAX_BODY_BYTES = 24 * 1024;
 const MAX_MESSAGE_CHARS = 400;
@@ -228,7 +286,12 @@ export function createShowcaseChatMiddleware(env = {}) {
         }
         const characterId = typeof body?.characterId === 'string' ? body.characterId : '';
         const variant = /casual|便装|便裝/i.test(characterId) ? SCENE_CASUAL : SCENE_UNIFORM;
-        const systemPrompt = `${KATO_PERSONA}\n\n【当前场景】${variant}`;
+        const memory = sanitizeMemory(body?.memory);
+        const extras = [
+          pickStyleExamples(message),
+          memory.length ? `【关于这位访客的记忆】\n${memory.map((m) => `- ${m}`).join('\n')}` : '',
+        ].filter(Boolean).join('\n\n');
+        const systemPrompt = `${KATO_PERSONA}\n\n【当前场景】${variant}${extras ? `\n\n【风格锚点与访客信息】\n${extras}` : ''}`;
         const history = sanitizeHistory(body?.history);
         try {
           const { line, mood } = await askModel(config, systemPrompt, history, message);

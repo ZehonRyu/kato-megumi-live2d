@@ -37,6 +37,7 @@ export async function requestReply(params: {
   characterId: string;
   text: string;
   history: readonly ChatTurn[];
+  memory?: readonly string[];
   signal?: AbortSignal;
 }): Promise<ModelReply | null> {
   const controller = new AbortController();
@@ -54,6 +55,7 @@ export async function requestReply(params: {
         characterId: params.characterId,
         message: params.text,
         history: params.history,
+        memory: params.memory ?? [],
       }),
       signal: controller.signal,
     });

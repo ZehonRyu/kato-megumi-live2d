@@ -1122,6 +1122,50 @@ input:focus-visible {
 
 .compose-input::placeholder { color: rgba(214, 200, 232, 0.38); }
 
+.compose-dock.is-listening {
+  border-color: rgba(255, 106, 168, 0.58);
+  box-shadow:
+    0 26px 60px -28px rgba(0, 0, 0, 0.98),
+    0 0 38px -14px rgba(255, 106, 168, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.compose-dock.is-listening .dock-status-dot {
+  background: rgb(255, 106, 168);
+  box-shadow: 0 0 12px rgba(255, 106, 168, 0.95);
+  animation: dot-pulse 0.7s ease-in-out infinite;
+}
+
+.mic-button {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(235, 220, 248, 0.78);
+  cursor: pointer;
+  transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease, box-shadow 0.22s ease;
+}
+
+.mic-button:hover {
+  transform: translateY(-1px);
+  border-color: rgba(var(--mood-1), 0.5);
+  color: #fff;
+  background: rgba(var(--mood-1), 0.18);
+}
+
+.mic-button.is-active {
+  border-color: rgba(255, 106, 168, 0.72);
+  background: rgba(255, 106, 168, 0.28);
+  color: #fff;
+  box-shadow: 0 0 0 calc(3px + var(--mic-level, 0) * 7px) rgba(255, 106, 168, 0.16);
+}
+
+.mic-button:active { transform: scale(0.95); }
+
 .send-button {
   flex: none;
   width: 38px;

@@ -15,9 +15,53 @@ import { requestReply, type ChatTurn } from './chat';
 import { greetingFor, offlineReply, type OfflineReply } from './persona';
 import type { Framing } from './ShowcaseCharacter';
 import { Stage, type StageBubble, type StageHandle } from './Stage';
+import { AsrSession, TtsPlayer } from './voice';
 
 const VOICE_STORAGE_KEY = 'megumi-showcase-voice';
+const MEMORY_STORAGE_KEY = 'megumi-showcase-memory';
 const BUBBLE_LIFETIME_MS = 9000;
+
+function readMemory(): string[] {
+  try {
+    const raw = window.localStorage.getItem(MEMORY_STORAGE_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string').slice(-6)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveMemory(items: readonly string[]): void {
+  try {
+    window.localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore private-mode storage errors.
+  }
+}
+
+const MEMORY_PATTERNS: readonly [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/我叫([\p{L}\p{N}]{1,10})/u, (m) => `用户名叫${m[1]}`],
+  [/我(?:正在|在)?(?:做|写|开发|搞)([\p{L}\p{N}\s/-]{2,20})/u, (m) => `用户正在做${m[1].trim()}`],
+  [/我(?:是)?(?:程序员|开发|工程师|做开发的)/u, () => '用户从事开发工作'],
+  [/我(?:喜欢|爱)([\p{L}\p{N}]{2,15})/u, (m) => `用户喜欢${m[1]}`],
+  [/我(?:最近)?(?:好累|很累|压力大|焦虑|迷茫)/u, () => '用户最近状态有点累，需要被安抚'],
+];
+
+function extractMemory(text: string): string[] {
+  const current = readMemory();
+  const next = [...current];
+  for (const [pattern, build] of MEMORY_PATTERNS) {
+    const match = text.match(pattern);
+    if (!match) continue;
+    const item = build(match);
+    if (!next.includes(item)) next.push(item);
+  }
+  const trimmed = next.slice(-6);
+  if (trimmed.some((item, index) => item !== current[index])) saveMemory(trimmed);
+  return trimmed;
+}
 
 function readVoicePreference(): boolean {
   try {
@@ -85,6 +129,10 @@ export function ShowcaseApp() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [asrDraft, setAsrDraft] = useState('');
+  const [micError, setMicError] = useState<string | null>(null);
+  const [micLevel, setMicLevel] = useState(0);
 
   const stageRef = useRef<StageHandle | null>(null);
   const activeIdRef = useRef(activeId);
@@ -98,12 +146,18 @@ export function ShowcaseApp() {
   const epochsRef = useRef<Record<string, number | undefined>>({});
   const bubbleTimersRef = useRef<Record<string, number | undefined>>({});
   const speechTimerRef = useRef<number | undefined>(undefined);
+  const asrRef = useRef<AsrSession | null>(null);
+  const ttsRef = useRef<TtsPlayer | null>(null);
+  if (!asrRef.current) asrRef.current = new AsrSession();
+  if (!ttsRef.current) ttsRef.current = new TtsPlayer();
 
   const stopSpeaking = useCallback(() => {
     if (speechTimerRef.current) {
       window.clearTimeout(speechTimerRef.current);
       speechTimerRef.current = undefined;
     }
+    ttsRef.current?.stop();
+    stageRef.current?.setMouthLevel(activeIdRef.current, null);
     try {
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     } catch {
@@ -112,43 +166,59 @@ export function ShowcaseApp() {
     setSpeaking(false);
   }, []);
 
-  const speakText = useCallback((text: string) => {
+  const speakText = useCallback((text: string, targetId?: string) => {
     if (typeof window === 'undefined') return;
+    const target = targetId ?? activeIdRef.current;
     const finish = () => {
       if (speechTimerRef.current) {
         window.clearTimeout(speechTimerRef.current);
         speechTimerRef.current = undefined;
       }
+      stageRef.current?.setMouthLevel(target, null);
       setSpeaking(false);
     };
-    const duration = estimateSpeechMs(text);
-    if (!('speechSynthesis' in window) || !voiceOnRef.current) {
-      setSpeaking(true);
-      speechTimerRef.current = window.setTimeout(finish, duration);
+    if (!voiceOnRef.current) {
+      finish();
       return;
     }
-    try {
-      const synth = window.speechSynthesis;
-      synth.cancel();
-      const utterance = new SpeechSynthesisUtterance(
-        text.replace(/[「」『』“”"*`#]/g, '').trim()
-      );
-      utterance.lang = 'zh-CN';
-      utterance.rate = 1.04;
-      utterance.pitch = 1.1;
-      utterance.volume = 1;
-      const voice = pickVoice(synth);
-      if (voice) utterance.voice = voice;
-      utterance.onend = finish;
-      utterance.onerror = finish;
-      setSpeaking(true);
-      synth.speak(utterance);
-      // Fallback in case a browser never fires onend.
-      speechTimerRef.current = window.setTimeout(finish, duration + 1200);
-    } catch {
-      setSpeaking(true);
-      speechTimerRef.current = window.setTimeout(finish, duration);
-    }
+    const duration = estimateSpeechMs(text);
+    stageRef.current?.setMouthLevel(target, 0);
+    setSpeaking(true);
+
+    const fallbackToBrowser = () => {
+      if (typeof window.speechSynthesis === 'undefined') {
+        speechTimerRef.current = window.setTimeout(finish, duration);
+        return;
+      }
+      try {
+        const synth = window.speechSynthesis;
+        synth.cancel();
+        const utterance = new SpeechSynthesisUtterance(
+          text.replace(/[「」『』“”"*`#]/g, '').trim()
+        );
+        utterance.lang = 'zh-CN';
+        utterance.rate = 1.04;
+        utterance.pitch = 1.1;
+        utterance.volume = 1;
+        const voice = pickVoice(synth);
+        if (voice) utterance.voice = voice;
+        utterance.onend = finish;
+        utterance.onerror = finish;
+        synth.speak(utterance);
+        speechTimerRef.current = window.setTimeout(finish, duration + 1200);
+      } catch {
+        speechTimerRef.current = window.setTimeout(finish, duration);
+      }
+    };
+
+    void ttsRef.current?.speak(text, {
+      onLevel: (level) => {
+        if (activeIdRef.current === target) stageRef.current?.setMouthLevel(target, level);
+      },
+      onEnd: finish,
+    }).then((ok) => {
+      if (!ok && activeIdRef.current === target) fallbackToBrowser();
+    });
   }, []);
 
   useEffect(() => {
@@ -167,6 +237,8 @@ export function ShowcaseApp() {
   useEffect(() => {
     return () => {
       stopSpeaking();
+      void asrRef.current?.cancel();
+      ttsRef.current?.stop();
       for (const controller of Object.values(abortRef.current)) controller?.abort();
       for (const timer of Object.values(bubbleTimersRef.current)) {
         if (timer) window.clearTimeout(timer);
@@ -262,6 +334,7 @@ export function ShowcaseApp() {
           characterId: target,
           text,
           history,
+          memory: extractMemory(text),
           signal: controller.signal,
         });
         if ((epochsRef.current[target] ?? 0) !== epoch) return;
@@ -290,7 +363,7 @@ export function ShowcaseApp() {
         stageRef.current?.talk(target, finalReply.mood, duration);
         showBubble(target, finalReply.text);
         if (activeIdRef.current === target) {
-          speakText(finalReply.text);
+          speakText(finalReply.text, target);
         }
       } finally {
         if ((epochsRef.current[target] ?? 0) === epoch) {
@@ -330,6 +403,46 @@ export function ShowcaseApp() {
       return next;
     });
   }, [stopSpeaking]);
+
+  const handleToggleMic = useCallback(async () => {
+    const asr = asrRef.current;
+    if (!asr) return;
+    if (listening) {
+      setListening(false);
+      const text = await asr.stop();
+      setAsrDraft('');
+      setMicLevel(0);
+      if (text.trim()) void handleSend(text.trim());
+      return;
+    }
+
+    const target = activeIdRef.current;
+    // Barge-in: interrupt any reply or speech currently in flight.
+    stopSpeaking();
+    if (target) {
+      abortRef.current[target]?.abort();
+      setPendingFor(target, false);
+    }
+    setMicError(null);
+    setAsrDraft('');
+    setListening(true);
+    try {
+      await asr.start({
+        onPartial: (text) => setAsrDraft(text),
+        onFinal: (text) => setAsrDraft(text),
+        onLevel: (level) => setMicLevel(level),
+        onError: (message) => {
+          setMicError(message);
+          setListening(false);
+          setMicLevel(0);
+        },
+      });
+    } catch (err) {
+      setListening(false);
+      setMicLevel(0);
+      setMicError(err instanceof Error ? err.message : '无法开启麦克风');
+    }
+  }, [handleSend, listening, setPendingFor, stopSpeaking]);
 
   const toggleHistory = useCallback(() => setHistoryOpen((v) => !v), []);
   const toggleFraming = useCallback(
@@ -385,7 +498,7 @@ export function ShowcaseApp() {
             className={`pill-button pill-voice${voiceOn ? ' is-on' : ''}`}
             aria-pressed={voiceOn}
             aria-label={voiceOn ? '关闭角色语音' : '开启角色语音'}
-            title={voiceOn ? '朗读已开启（浏览器语音）' : '朗读已关闭'}
+            title={voiceOn ? '角色语音已开启（云端音色）' : '角色语音已关闭'}
             onClick={toggleVoice}
           >
             {voiceOn ? <EqualizerIcon /> : <VolumeX size={15} />}
@@ -451,8 +564,13 @@ export function ShowcaseApp() {
           pendingIds={pendingIds}
           speaking={speaking}
           historyOpen={historyOpen}
+          listening={listening}
+          asrDraft={asrDraft}
+          micError={micError}
+          micLevel={micLevel}
           onSelect={handleSelect}
           onSend={(text) => void handleSend(text)}
+          onToggleMic={() => void handleToggleMic()}
           onToggleHistory={toggleHistory}
           onReset={handleReset}
         />

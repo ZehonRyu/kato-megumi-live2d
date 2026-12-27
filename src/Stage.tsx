@@ -18,6 +18,7 @@ export interface StageBubble {
 export interface StageHandle {
   talk(characterId: string, mood: Mood, durationMs: number): void;
   silenceAll(): void;
+  setMouthLevel(characterId: string, level: number | null): void;
 }
 
 interface StageProps {
@@ -177,6 +178,9 @@ export const Stage = forwardRef<StageHandle, StageProps>(function Stage(
       },
       silenceAll() {
         for (const actor of actorsRef.current.values()) actor.silence();
+      },
+      setMouthLevel(characterId, level) {
+        actorsRef.current.get(characterId)?.setMouthLevel(level);
       },
     }),
     []

@@ -47,6 +47,8 @@ export class ShowcaseCharacter {
 
   private mood: Mood = 'default';
   private mouthForm = MOUTH_FORM.default;
+  private mouthOpen = 0;
+  private liveMouth: number | null = null;
   private talkStart = 0;
   private talkUntil = 0;
 
@@ -137,6 +139,12 @@ export class ShowcaseCharacter {
 
   public silence(): void {
     this.talkUntil = 0;
+    this.liveMouth = null;
+  }
+
+  /** Feeds real audio amplitude (0..1) into ParamMouthOpenY; pass null to return to synthetic talk. */
+  public setMouthLevel(level: number | null): void {
+    this.liveMouth = level === null ? null : clamp(level, 0, 1);
   }
 
   public destroy(): void {
@@ -189,16 +197,20 @@ export class ShowcaseCharacter {
     player.setParam('ParamBodyAngleY', 0);
     player.setParam('ParamBodyAngleZ', 0);
 
-    let mouthOpen = 0;
-    if (nowMs < this.talkUntil) {
+    let targetMouth = 0;
+    if (this.liveMouth !== null) {
+      targetMouth = this.liveMouth;
+    } else if (nowMs < this.talkUntil) {
       const elapsed = Math.max(0, (nowMs - this.talkStart) / 1000);
       const remaining = Math.max(0, (this.talkUntil - nowMs) / 1000);
       const envelope = Math.min(1, elapsed / 0.1, remaining / 0.16);
       const syllable = 0.5 + 0.5 * Math.sin(elapsed * 19 + Math.sin(elapsed * 7.1) * 1.2);
       const accent = 0.5 + 0.5 * Math.sin(elapsed * 33.0);
-      mouthOpen = envelope * (0.14 + 0.64 * syllable * (0.72 + 0.28 * accent));
+      targetMouth = envelope * (0.14 + 0.64 * syllable * (0.72 + 0.28 * accent));
     }
-    player.setParam('ParamMouthOpenY', mouthOpen);
+    const mouthAlpha = 1 - Math.exp(-18 * dt);
+    this.mouthOpen += (targetMouth - this.mouthOpen) * mouthAlpha;
+    player.setParam('ParamMouthOpenY', clamp(this.mouthOpen, 0, 1));
 
     const formAlpha = 1 - Math.exp(-8 * dt);
     this.mouthForm += (MOUTH_FORM[this.mood] - this.mouthForm) * formAlpha;

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, History, RotateCcw, Send, X } from 'lucide-react';
+import { ArrowUpRight, History, Mic, RotateCcw, Send, Square, X } from 'lucide-react';
 import type { ShowcaseCharacterInfo } from './catalog';
 import { QUICK_PROMPTS, type Mood } from './persona';
 
@@ -17,8 +17,13 @@ interface ChatPanelProps {
   pendingIds: ReadonlySet<string>;
   speaking: boolean;
   historyOpen: boolean;
+  listening: boolean;
+  asrDraft: string;
+  micError: string | null;
+  micLevel: number;
   onSelect: (id: string) => void;
   onSend: (text: string) => void;
+  onToggleMic: () => void;
   onToggleHistory: () => void;
   onReset: () => void;
 }
@@ -30,8 +35,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   pendingIds,
   speaking,
   historyOpen,
+  listening,
+  asrDraft,
+  micError,
+  micLevel,
   onSelect,
   onSend,
+  onToggleMic,
   onToggleHistory,
   onReset,
 }) => {
@@ -71,13 +81,19 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     onSend(text);
   };
 
-  const statusText = pending
-    ? '她正在思考…'
-    : speaking
-      ? '她正在对你说话'
-      : messages.length > 1
-        ? '她在听你说话'
-        : '说点什么，开启这段对话';
+  const statusText = micError
+    ? micError
+    : listening
+      ? asrDraft
+        ? `正在听：${asrDraft}`
+        : '正在听你说…点一下结束'
+      : pending
+        ? '她正在思考…'
+        : speaking
+          ? '她正在对你说话'
+          : messages.length > 1
+            ? '她在听你说话'
+            : '说点什么，或点麦克风直接聊';
 
   return (
     <>
@@ -116,7 +132,10 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           </div>
         )}
 
-        <div className={`compose-dock${pending ? ' is-thinking' : ''}${speaking ? ' is-speaking' : ''}`}>
+        <div
+          className={`compose-dock${pending ? ' is-thinking' : ''}${speaking ? ' is-speaking' : ''}${listening ? ' is-listening' : ''}`}
+          style={{ '--mic-level': micLevel } as React.CSSProperties}
+        >
           <div className="dock-status" aria-live="polite">
             <i className="dock-status-dot" aria-hidden="true" />
             <span>{statusText}</span>
@@ -139,6 +158,16 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               submit(input);
             }}
           >
+            <button
+              type="button"
+              className={`mic-button${listening ? ' is-active' : ''}`}
+              aria-label={listening ? '结束语音输入' : '开始语音对话'}
+              title={listening ? '点一下结束并发送' : '点一下用语音和她说话'}
+              onClick={onToggleMic}
+              style={{ '--mic-level': micLevel } as React.CSSProperties}
+            >
+              {listening ? <Square size={13} fill="currentColor" /> : <Mic size={16} strokeWidth={2} />}
+            </button>
             <input
               className="compose-input"
               type="text"

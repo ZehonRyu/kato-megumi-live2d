@@ -9,6 +9,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createShowcaseChatMiddleware } from './showcaseChat.mjs';
+import { createAsrUpgradeHandler, createShowcaseVoiceMiddleware } from './showcaseVoice.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -43,6 +44,7 @@ loadEnvFile(path.join(ROOT, '.env'));
 const PORT = Number(process.env.PORT) || 5180;
 const HOST = (process.env.HOST || '0.0.0.0').trim();
 const chat = createShowcaseChatMiddleware({ ...process.env });
+const voice = createShowcaseVoiceMiddleware({ ...process.env });
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -81,7 +83,7 @@ const CSP = [
 function applyHeaders(res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
   res.setHeader('Content-Security-Policy', CSP);
 }
 
@@ -156,8 +158,10 @@ if (!fs.existsSync(path.join(DIST, 'index.html'))) {
 }
 
 const server = http.createServer((req, res) => {
-  chat(req, res, () => handleStatic(req, res));
+  voice.middleware(req, res, () => chat(req, res, () => handleStatic(req, res)));
 });
+
+server.on('upgrade', createAsrUpgradeHandler(voice));
 
 server.listen(PORT, HOST, () => {
   const shownHost = HOST === '0.0.0.0' ? 'localhost' : HOST;
