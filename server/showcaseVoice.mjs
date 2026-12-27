@@ -71,12 +71,15 @@ function readJsonBody(req, maxBytes = 16 * 1024) {
 export function resolveVoiceConfig(env = {}) {
   const apiKey = String(env.DASHSCOPE_API_KEY || '').trim();
   const workspace = String(env.DASHSCOPE_WORKSPACE || 'ws-ls5e87askjzki5eo').trim();
+  const ttsVoice = String(env.DASHSCOPE_TTS_VOICE || 'longyingtao_v3').trim();
+  const ttsModel = String(env.DASHSCOPE_TTS_MODEL || 'cosyvoice-v3-flash').trim();
   return {
     apiKey,
     workspace,
     host: `${workspace}.cn-beijing.maas.aliyuncs.com`,
-    ttsModel: 'cosyvoice-v3-flash',
-    ttsVoice: 'longyingtao_v3',
+    ttsModel,
+    ttsVoice,
+    ttsCustom: ttsVoice !== 'longyingtao_v3',
     asrModel: 'paraformer-realtime-v2',
     enabled: Boolean(apiKey),
   };
@@ -187,6 +190,8 @@ export function createShowcaseVoiceMiddleware(env = {}) {
           tts: config.enabled,
           asr: config.enabled,
           ttsVoice: config.ttsVoice,
+          ttsModel: config.ttsModel,
+          ttsCustom: config.ttsCustom,
         });
         return;
       }
